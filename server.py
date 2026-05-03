@@ -33,15 +33,20 @@ except ImportError:
     print("    pip install flask flask-cors\n")
     sys.exit(1)
 
-# ── Intenta importar el scanner (bh4/main.py) ───────────────────────
+# ── Importar el scanner (mismo directorio) ───────────────────────────
 SCANNER_AVAILABLE = False
 try:
-    _bh4_dir = str(Path(__file__).resolve().parent.parent / "bh4")
-    if _bh4_dir not in sys.path:
-        sys.path.insert(0, _bh4_dir)
+    _here = str(Path(__file__).resolve().parent)
+    if _here not in sys.path:
+        sys.path.insert(0, _here)
+    from config      import CONFIG
+    from universe    import get_universe, get_ticker_map, tickers_only
+    from kill_filters import apply_kill_filters
+    from factors     import download_prices, build_momentum_factors, build_quality_factors, build_composite_factor
+    from validator   import validate_all_factors, validate_factor, compare_is_oos
     import main as scanner_module
     SCANNER_AVAILABLE = True
-    print("✅  Scanner importado correctamente (bh4)")
+    print("✅  Scanner importado correctamente")
 except ImportError as e:
     print(f"⚠️   No se pudo importar el scanner: {e}")
     print("     El servidor correrá en modo DEMO (carga JSONs existentes)")
