@@ -307,6 +307,57 @@ tr:hover td{background:rgba(255,255,255,.02)}
 .price-upside.up{color:var(--green)}
 .price-upside.down{color:var(--red)}
 
+/* ─── TOOLTIPS ─── */
+[data-tip]{position:relative;cursor:help}
+[data-tip]::after{
+  content:attr(data-tip);
+  position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);
+  background:#1e293b;border:1px solid #334155;color:#e2e8f0;
+  font-size:11px;font-family:var(--sans);font-weight:400;line-height:1.5;
+  white-space:normal;width:220px;padding:8px 10px;border-radius:7px;
+  box-shadow:0 8px 24px rgba(0,0,0,.5);
+  pointer-events:none;opacity:0;transition:opacity .15s;z-index:900;
+  text-align:left;letter-spacing:0;text-transform:none;
+}
+[data-tip]:hover::after{opacity:1}
+/* flechita */
+[data-tip]::before{
+  content:'';position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);
+  border:5px solid transparent;border-top-color:#334155;
+  pointer-events:none;opacity:0;transition:opacity .15s;z-index:901;
+}
+[data-tip]:hover::before{opacity:1}
+/* para tooltips que quedan cortados a la derecha */
+[data-tip-left]::after{left:auto;right:0;transform:none}
+[data-tip-left]::before{left:auto;right:12px;transform:none}
+
+/* ─── SCORE GUIDE ─── */
+.score-guide{
+  background:var(--bg3);border:1px solid var(--border);
+  border-radius:10px;padding:18px 20px;margin-bottom:20px;
+}
+.score-guide-title{
+  font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;
+  color:var(--text3);margin-bottom:14px;display:flex;align-items:center;gap:6px;
+}
+.sg-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sg-card{
+  background:var(--bg4);border:1px solid var(--border);
+  border-radius:8px;padding:12px 14px;
+  border-left:3px solid var(--sg-color,var(--border));
+}
+.sg-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+.sg-name{font-size:12px;font-weight:700;color:var(--sg-color,var(--text))}
+.sg-max{font-family:var(--mono);font-size:10px;color:var(--text3);
+  background:rgba(255,255,255,.06);padding:2px 6px;border-radius:4px}
+.sg-desc{font-size:11.5px;color:var(--text2);line-height:1.55}
+.sg-factors{margin-top:7px;font-size:10.5px;color:var(--text3);line-height:1.5}
+.sg-factors span{
+  display:inline-block;background:rgba(255,255,255,.05);
+  border:1px solid var(--border);border-radius:4px;
+  padding:1px 6px;margin:2px 2px 0 0;font-family:var(--mono);
+}
+
 /* ─── EMPTY STATE ─── */
 .empty-state{
   text-align:center;padding:60px 20px;
@@ -410,6 +461,32 @@ tr:hover td{background:rgba(255,255,255,.02)}
 }
 .kill-badge.visible{display:block}
 
+/* ─── CONNECT BUTTON ─── */
+.connect-btn{
+  background:linear-gradient(135deg,#064e3b,#065f46);
+  border:1px solid var(--green);border-radius:7px;
+  color:var(--green);font-family:var(--mono);font-size:12px;font-weight:700;
+  padding:7px 16px;cursor:pointer;
+  display:flex;align-items:center;gap:7px;
+  transition:all .2s;letter-spacing:.4px;
+  box-shadow:0 0 12px rgba(16,185,129,.15);
+}
+.connect-btn:hover{background:linear-gradient(135deg,#065f46,#047857);box-shadow:0 0 18px rgba(16,185,129,.3);transform:translateY(-1px)}
+.connect-btn:active{transform:translateY(0)}
+.connect-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+.connect-btn.connecting{animation:pulse 1s infinite}
+.connect-btn.connected{
+  background:linear-gradient(135deg,#052e16,#064e3b);
+  border-color:rgba(16,185,129,.4);color:rgba(16,185,129,.6);
+  cursor:default;box-shadow:none;
+}
+.connect-btn .connect-spinner{
+  width:12px;height:12px;border:2px solid rgba(16,185,129,.3);
+  border-top-color:var(--green);border-radius:50%;
+  animation:spin .7s linear infinite;display:none;
+}
+.connect-btn.connecting .connect-spinner{display:block}
+
 /* ─── NO SERVER WARNING ─── */
 .no-server-banner{
   background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);
@@ -422,6 +499,40 @@ tr:hover td{background:rgba(255,255,255,.02)}
   border-radius:4px;padding:2px 6px;font-family:var(--mono);font-size:12px;
   color:var(--cyan);
 }
+
+/* ─── CUSTOM TICKERS PANEL ─── */
+.custom-panel{
+  background:var(--bg3);border:1.5px solid #f472b6;
+  border-radius:var(--r);padding:18px 20px;margin-bottom:20px;
+  display:none;
+}
+.custom-panel.visible{display:block}
+.custom-panel-title{
+  font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;
+  color:#f472b6;margin-bottom:10px;display:flex;align-items:center;gap:8px;
+}
+.custom-ticker-input{
+  width:100%;background:var(--bg4);border:1px solid var(--border2);
+  color:var(--text);border-radius:7px;padding:10px 14px;
+  font-size:14px;font-family:var(--mono);outline:none;
+  transition:border-color .2s;resize:none;
+  min-height:52px;line-height:1.6;
+}
+.custom-ticker-input:focus{border-color:#f472b6}
+.custom-ticker-input::placeholder{color:var(--text3)}
+.custom-ticker-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;min-height:28px}
+.custom-pill{
+  background:rgba(244,114,182,.15);border:1px solid rgba(244,114,182,.35);
+  border-radius:5px;padding:3px 10px;
+  font-family:var(--mono);font-size:12px;font-weight:700;color:#f472b6;
+  display:flex;align-items:center;gap:6px;
+}
+.custom-pill-remove{
+  cursor:pointer;opacity:.6;font-size:13px;line-height:1;
+  transition:opacity .15s;
+}
+.custom-pill-remove:hover{opacity:1}
+.custom-hint{font-size:11px;color:var(--text3);margin-top:8px}
 
 /* ─── RESULTS SECTION ─── */
 #results-section{display:none}
@@ -459,6 +570,10 @@ tr:hover td{background:rgba(255,255,255,.02)}
     </div>
   </div>
   <div class="header-right">
+    <button class="connect-btn" id="connectBtn" onclick="handleConnect()">
+      <div class="connect-spinner"></div>
+      <span id="connectBtnText">⚡ Conectar</span>
+    </button>
     <div class="status-dot" id="statusDot"></div>
     <span class="status-label" id="statusLabel">Offline</span>
   </div>
@@ -468,13 +583,25 @@ tr:hover td{background:rgba(255,255,255,.02)}
 
   <!-- NO SERVER WARNING -->
   <div class="no-server-banner" id="noServerBanner">
-    ⚠️ Servidor local no detectado. Para escanear en tiempo real corre en tu terminal: <code>python server.py</code><br>
-    <small style="opacity:.7;display:block;margin-top:4px">O carga un resultado previo con el botón "Cargar JSON" abajo.</small>
+    ⚠️ Servidor no detectado. Presiona <strong>⚡ Conectar</strong> en la barra superior para arrancarlo automáticamente, o córrelo manualmente: <code>python server.py</code><br>
+    <small style="opacity:.7;display:block;margin-top:4px">También puedes cargar un resultado previo con "📂 Cargar JSON".</small>
   </div>
 
   <!-- UNIVERSO -->
   <div class="section-title">Selecciona el universo</div>
   <div class="universe-grid" id="universeGrid"></div>
+
+  <!-- PANEL TICKERS MANUALES -->
+  <div class="custom-panel" id="customPanel">
+    <div class="custom-panel-title">✏️ Tickers manuales</div>
+    <textarea class="custom-ticker-input" id="customInput"
+      placeholder="Escribe tickers separados por coma, espacio o Enter&#10;Ej: AAPL, MSFT, NVDA, JPM"
+      oninput="parseCustomTickers()"
+      onkeydown="handleCustomKey(event)"
+    ></textarea>
+    <div class="custom-ticker-pills" id="customPills"></div>
+    <div class="custom-hint">Mínimo 2 tickers · Máximo 50 · Se analizarán con el mismo scorer</div>
+  </div>
 
   <!-- CONFIG -->
   <div class="config-row">
@@ -570,15 +697,15 @@ tr:hover td{background:rgba(255,255,255,.02)}
             <th onclick="sortTable('rank')"># <span class="sort-arrow">↕</span></th>
             <th onclick="sortTable('ticker')">Ticker <span class="sort-arrow">↕</span></th>
             <th onclick="sortTable('sector')">Sector <span class="sort-arrow">↕</span></th>
-            <th onclick="sortTable('score')">Score <span class="sort-arrow">↕</span></th>
+            <th onclick="sortTable('score')"><span data-tip="Puntaje total de 0 a 100. Combina valuación, calidad, seguridad y momentum. ≥70 = BUY, 45–69 = WATCH, &lt;45 = SKIP.">Score</span> <span class="sort-arrow">↕</span></th>
             <th onclick="sortTable('current_price')">Precio Actual <span class="sort-arrow">↕</span></th>
-            <th onclick="sortTable('entry_price')" style="color:var(--green)">Entrada 🎯 <span class="sort-arrow">↕</span></th>
-            <th onclick="sortTable('exit_price')" style="color:var(--yellow)">Salida 🎯 <span class="sort-arrow">↕</span></th>
-            <th onclick="sortTable('upside')">Upside <span class="sort-arrow">↕</span></th>
-            <th>D1 Val</th>
-            <th>D2 Cal</th>
-            <th>D4 Mom</th>
-            <th onclick="sortTable('signal')">Señal <span class="sort-arrow">↕</span></th>
+            <th onclick="sortTable('entry_price')" style="color:var(--green)"><span data-tip="Precio límite sugerido para entrar. Generalmente un poco por debajo del precio actual para aprovechar un pullback.">Entrada 🎯</span> <span class="sort-arrow">↕</span></th>
+            <th onclick="sortTable('exit_price')" style="color:var(--yellow)"><span data-tip="Precio objetivo de salida calculado según el potencial del activo y el período de holding seleccionado.">Salida 🎯</span> <span class="sort-arrow">↕</span></th>
+            <th onclick="sortTable('upside')"><span data-tip="Ganancia potencial en % desde el precio actual hasta el precio objetivo de salida.">Upside</span> <span class="sort-arrow">↕</span></th>
+            <th><span data-tip="D1 Valuación (máx 25 pts). Qué tan barata está la acción vs sus fundamentos: P/E, P/B, FCF Yield, etc.">D1 Val</span></th>
+            <th><span data-tip="D2 Calidad (máx 20 pts). Qué tan sólida es la empresa: ROE, márgenes, flujo de caja, Piotroski F-Score.">D2 Cal</span></th>
+            <th><span data-tip="D4 Momentum (máx 20 pts). Si el precio está en tendencia alcista. Mide retornos a 12, 6 y 3 meses.">D4 Mom</span></th>
+            <th onclick="sortTable('signal')"><span data-tip="BUY = score ≥70, convicción alta. WATCH = score 45–69, esperar mejor entrada. SKIP = score &lt;45, no cumple criterios.">Señal</span> <span class="sort-arrow">↕</span></th>
           </tr>
         </thead>
         <tbody id="mainTbody"></tbody>
@@ -622,6 +749,82 @@ tr:hover td{background:rgba(255,255,255,.02)}
       <div style="font-size:12px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--text3);margin-bottom:10px">Fundamentales</div>
       <div class="fund-grid" id="m-fund-grid"></div>
 
+      <!-- GUÍA DE PUNTAJES -->
+      <details id="score-guide-details" style="margin-bottom:20px">
+        <summary style="cursor:pointer;font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--text3);list-style:none;display:flex;align-items:center;gap:6px;padding:10px 14px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;user-select:none">
+          <span id="sg-arrow" style="font-size:10px;transition:transform .2s">▶</span>
+          📊 ¿Qué significa cada puntaje?
+        </summary>
+        <div class="score-guide" style="border-top:none;border-radius:0 0 10px 10px;margin-top:0">
+          <div class="sg-grid">
+
+            <div class="sg-card" style="--sg-color:var(--cyan)">
+              <div class="sg-header">
+                <div class="sg-name">D1 · Valuación</div>
+                <div class="sg-max">máx 25 pts</div>
+              </div>
+              <div class="sg-desc">¿Está <strong>barata</strong> la acción comparada con lo que gana y vale la empresa?</div>
+              <div class="sg-factors">Factores: <span>P/E</span><span>P/B</span><span>FCF Yield</span><span>EV/EBITDA</span><span>PEG</span></div>
+            </div>
+
+            <div class="sg-card" style="--sg-color:var(--green)">
+              <div class="sg-header">
+                <div class="sg-name">D2 · Calidad</div>
+                <div class="sg-max">máx 20 pts</div>
+              </div>
+              <div class="sg-desc">¿Es una <strong>buena empresa</strong>? Mide si genera ganancias reales y las reinvierte bien.</div>
+              <div class="sg-factors">Factores: <span>ROE</span><span>Margen bruto</span><span>FCF</span><span>Piotroski</span><span>Crecimiento</span></div>
+            </div>
+
+            <div class="sg-card" style="--sg-color:var(--purple)">
+              <div class="sg-header">
+                <div class="sg-name">D3 · Seguridad</div>
+                <div class="sg-max">máx 15 pts</div>
+              </div>
+              <div class="sg-desc">¿Qué tan <strong>arriesgada</strong> es? Penaliza deuda alta, volatilidad extrema o señales de quiebra.</div>
+              <div class="sg-factors">Factores: <span>Deuda/Equity</span><span>Altman Z</span><span>Volatilidad</span><span>Kill flags</span></div>
+            </div>
+
+            <div class="sg-card" style="--sg-color:var(--yellow)">
+              <div class="sg-header">
+                <div class="sg-name">D4 · Momentum</div>
+                <div class="sg-max">máx 20 pts</div>
+              </div>
+              <div class="sg-desc">¿El precio está <strong>subiendo</strong>? Las acciones que suben tienden a seguir subiendo (en el corto plazo).</div>
+              <div class="sg-factors">Factores: <span>Mom 12-1M</span><span>Mom 6M</span><span>Mom 3M</span><span>RSI</span><span>Tendencia</span></div>
+            </div>
+
+            <div class="sg-card" style="--sg-color:var(--orange)">
+              <div class="sg-header">
+                <div class="sg-name">D5 · Catalizadores</div>
+                <div class="sg-max">máx 10 pts</div>
+              </div>
+              <div class="sg-desc">¿Hay algo <strong>especial</strong> que pueda hacer subir la acción? Revisiones de analistas, expansión de sector.</div>
+              <div class="sg-factors">Factores: <span>Revisiones EPS</span><span>Expansión múltiplos</span><span>Sector momentum</span></div>
+            </div>
+
+            <div class="sg-card" style="--sg-color:var(--red)">
+              <div class="sg-header">
+                <div class="sg-name">D6 · Volumen/Vol.</div>
+                <div class="sg-max">máx 10 pts</div>
+              </div>
+              <div class="sg-desc">¿Hay <strong>actividad inusual</strong>? Expansión de volumen puede indicar que institucionales están acumulando.</div>
+              <div class="sg-factors">Factores: <span>Expansión volumen</span><span>Volatilidad relativa</span></div>
+            </div>
+
+          </div>
+
+          <div style="margin-top:14px;padding:12px 14px;background:var(--bg4);border-radius:8px;border:1px solid var(--border)">
+            <div style="font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--text3);margin-bottom:8px">Score Total = D1 + D2 + D3 + D4 + D5 + D6</div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <span style="font-size:12px;font-family:var(--mono);padding:4px 10px;border-radius:6px;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.3);color:var(--green)">≥ 70 → BUY 🟢</span>
+              <span style="font-size:12px;font-family:var(--mono);padding:4px 10px;border-radius:6px;background:rgba(251,191,36,.10);border:1px solid rgba(251,191,36,.3);color:var(--yellow)">45–69 → WATCH 🟡</span>
+              <span style="font-size:12px;font-family:var(--mono);padding:4px 10px;border-radius:6px;background:rgba(248,113,113,.10);border:1px solid rgba(248,113,113,.3);color:var(--red)">&lt; 45 → SKIP 🔴</span>
+            </div>
+          </div>
+        </div>
+      </details>
+
       <!-- LOADING STATE -->
       <div id="m-loading" style="text-align:center;padding:40px;color:var(--text3);font-family:var(--mono);font-size:13px;display:none">
         <div style="margin-bottom:10px;font-size:24px">⟳</div>
@@ -642,6 +845,7 @@ const UNIVERSES = {
   russell2000:{ label:'Russell 2000', size:'~2000 tickers', color:'#fb923c', alpha:'★★★★★', note:'Small caps puro. Mayor alpha esperado.' },
   nasdaq100:{ label:'Nasdaq 100',   size:'~102 tickers',  color:'#10b981',  alpha:'★★★☆', note:'Tech-heavy. Buen momentum factor.' },
   dow30:    { label:'Dow Jones 30', size:'30 tickers',    color:'#60a5fa',  alpha:'★★☆☆', note:'Mega caps. Rápido, poca profundidad.' },
+  custom:   { label:'Manual',       size:'Tickers propios', color:'#f472b6', alpha:'★★★★★', note:'Ingresa tus propios tickers para analizar.' },
 };
 
 let selectedUniverse = 'sp400';
@@ -657,6 +861,8 @@ window.addEventListener('DOMContentLoaded', () => {
   buildUniverseGrid();
   checkServer();
 });
+
+let customTickers = [];
 
 function buildUniverseGrid() {
   const grid = document.getElementById('universeGrid');
@@ -674,9 +880,60 @@ function buildUniverseGrid() {
       selectedUniverse = key;
       document.querySelectorAll('.uni-card').forEach(c => c.classList.remove('selected'));
       card.classList.add('selected');
+      // Mostrar/ocultar panel manual
+      const panel = document.getElementById('customPanel');
+      if (key === 'custom') {
+        panel.classList.add('visible');
+        document.getElementById('customInput').focus();
+      } else {
+        panel.classList.remove('visible');
+      }
     };
     grid.appendChild(card);
   });
+}
+
+// ─────────────────────────────────────────────
+// TICKERS MANUALES
+// ─────────────────────────────────────────────
+function parseCustomTickers() {
+  const raw = document.getElementById('customInput').value;
+  // Separa por coma, espacio, punto y coma o salto de línea
+  const tokens = raw.split(/[\s,;\n]+/).map(t => t.trim().toUpperCase()).filter(t => /^[A-Z][A-Z0-9.\-]{0,9}$/.test(t));
+  // Deduplica manteniendo orden
+  customTickers = [...new Set(tokens)].slice(0, 50);
+  renderCustomPills();
+}
+
+function handleCustomKey(e) {
+  // Enter o coma → parsear
+  if (e.key === 'Enter' || e.key === ',') {
+    e.preventDefault();
+    const inp = document.getElementById('customInput');
+    inp.value = inp.value + ' ';
+    parseCustomTickers();
+  }
+}
+
+function removeCustomTicker(ticker) {
+  customTickers = customTickers.filter(t => t !== ticker);
+  // Actualizar textarea
+  document.getElementById('customInput').value = customTickers.join(', ');
+  renderCustomPills();
+}
+
+function renderCustomPills() {
+  const container = document.getElementById('customPills');
+  if (customTickers.length === 0) {
+    container.innerHTML = '';
+    return;
+  }
+  container.innerHTML = customTickers.map(t =>
+    `<div class="custom-pill">
+      ${t}
+      <span class="custom-pill-remove" onclick="removeCustomTicker('${t}')">✕</span>
+    </div>`
+  ).join('');
 }
 
 async function checkServer() {
@@ -685,11 +942,103 @@ async function checkServer() {
     if (r.ok) {
       serverOnline = true;
       setStatus('ready', 'Listo');
+      setConnectBtn('connected');
+      document.getElementById('noServerBanner').classList.remove('visible');
     } else throw new Error();
   } catch {
     setStatus('error', 'Offline');
+    setConnectBtn('offline');
     document.getElementById('noServerBanner').classList.add('visible');
   }
+}
+
+function setConnectBtn(state) {
+  const btn = document.getElementById('connectBtn');
+  const txt = document.getElementById('connectBtnText');
+  btn.classList.remove('connecting', 'connected');
+  if (state === 'connecting') {
+    btn.classList.add('connecting');
+    btn.disabled = true;
+    txt.textContent = 'Conectando...';
+  } else if (state === 'connected') {
+    btn.classList.add('connected');
+    btn.disabled = true;
+    txt.textContent = '✓ Conectado';
+  } else {
+    btn.disabled = false;
+    txt.textContent = '⚡ Conectar';
+  }
+}
+
+async function handleConnect() {
+  if (serverOnline) return;
+  setConnectBtn('connecting');
+  setStatus('running', 'Conectando...');
+
+  // Primero intenta si ya está corriendo
+  try {
+    const r = await fetch('http://localhost:8765/ping', { signal: AbortSignal.timeout(2000) });
+    if (r.ok) {
+      serverOnline = true;
+      setStatus('ready', 'Listo');
+      setConnectBtn('connected');
+      document.getElementById('noServerBanner').classList.remove('visible');
+      return;
+    }
+  } catch {}
+
+  // Intenta arrancar el servidor via el launcher de arranque
+  try {
+    const r = await fetch('http://localhost:8766/launch', {
+      method: 'POST',
+      signal: AbortSignal.timeout(3000)
+    });
+    if (r.ok) {
+      // Espera hasta 15s a que server.py arranque
+      await waitForServer(15);
+      return;
+    }
+  } catch {}
+
+  // Si el mini-launcher no está disponible, muestra instrucción
+  setConnectBtn('offline');
+  setStatus('error', 'Offline');
+  document.getElementById('noServerBanner').classList.add('visible');
+  showLaunchHelp();
+}
+
+async function waitForServer(maxSeconds) {
+  const end = Date.now() + maxSeconds * 1000;
+  while (Date.now() < end) {
+    await sleep(1000);
+    try {
+      const r = await fetch('http://localhost:8765/ping', { signal: AbortSignal.timeout(1500) });
+      if (r.ok) {
+        serverOnline = true;
+        setStatus('ready', 'Listo');
+        setConnectBtn('connected');
+        document.getElementById('noServerBanner').classList.remove('visible');
+        return;
+      }
+    } catch {}
+  }
+  // Timeout — no arrancó
+  setConnectBtn('offline');
+  setStatus('error', 'Offline');
+  showLaunchHelp();
+}
+
+function showLaunchHelp() {
+  const banner = document.getElementById('noServerBanner');
+  banner.classList.add('visible');
+  banner.innerHTML = `
+    ⚠️ No se pudo arrancar el servidor automáticamente.<br>
+    <strong>Abre una terminal en esta carpeta y corre:</strong><br>
+    <code style="display:block;margin-top:8px;padding:8px;background:var(--bg4);border-radius:6px;font-size:13px">python server.py</code>
+    <small style="opacity:.7;display:block;margin-top:6px">
+      Luego presiona <strong>⚡ Conectar</strong> de nuevo. O carga un JSON previo con "📂 Cargar JSON".
+    </small>
+  `;
 }
 
 function setStatus(state, label) {
@@ -707,6 +1056,16 @@ async function startScan() {
     alert('Servidor no disponible.\n\nCorre: python server.py\n\nO carga un resultado JSON previo.');
     return;
   }
+  // Validar tickers manuales
+  if (selectedUniverse === 'custom') {
+    parseCustomTickers();
+    if (customTickers.length < 2) {
+      alert('Ingresa al menos 2 tickers válidos en el panel Manual.');
+      document.getElementById('customInput').focus();
+      return;
+    }
+  }
+
   const btn = document.getElementById('scanBtn');
   btn.disabled = true;
   btn.classList.add('loading');
@@ -719,6 +1078,9 @@ async function startScan() {
     holding: document.getElementById('holdingPeriod').value,
     profile: document.getElementById('profile').value,
   };
+  if (selectedUniverse === 'custom' && customTickers.length > 0) {
+    params.custom_tickers = customTickers.join(',');
+  }
 
   try {
     const es = new EventSource(`http://localhost:8765/scan?${new URLSearchParams(params)}`);
@@ -1057,12 +1419,12 @@ function openModal(ticker) {
   const sigColor = sig === 'BUY' ? 'var(--green)' : sig === 'WATCH' ? 'var(--yellow)' : 'var(--red)';
   document.getElementById('m-top-cards').innerHTML = `
     <div class="m-card">
-      <div class="m-card-label">Score Total</div>
+      <div class="m-card-label" data-tip="Puntaje compuesto de 0 a 100 que resume valuación, calidad, seguridad y momentum. ≥70 = alta convicción.">Score Total ⓘ</div>
       <div class="m-card-value" style="color:${score>=70?'var(--green)':score>=50?'var(--yellow)':'var(--red)'}">${score.toFixed(1)}</div>
       <div class="m-card-sub">de 100 pts</div>
     </div>
     <div class="m-card">
-      <div class="m-card-label">Señal</div>
+      <div class="m-card-label" data-tip="BUY = score ≥70, entrar con convicción. WATCH = 45–69, esperar mejor momento. SKIP = &lt;45, no cumple el filtro.">Señal ⓘ</div>
       <div class="m-card-value" style="color:${sigColor};font-size:16px">${sig}</div>
       <div class="m-card-sub">${d.timing || d.hold_period || ''}</div>
     </div>
@@ -1072,17 +1434,17 @@ function openModal(ticker) {
       <div class="m-card-sub">${d.sector||''}</div>
     </div>
     <div class="m-card">
-      <div class="m-card-label">Market Cap</div>
+      <div class="m-card-label" data-tip="Tamaño de la empresa en dólares. Large cap (&gt;$10B) = más estable. Small cap (&lt;$2B) = más volátil pero mayor potencial.">Market Cap ⓘ</div>
       <div class="m-card-value" style="font-size:16px">${fmtMcap(d.market_cap || d.marketCap)}</div>
       <div class="m-card-sub">${d.exchange||''}</div>
     </div>
     <div class="m-card">
-      <div class="m-card-label">Piotroski</div>
+      <div class="m-card-label" data-tip="Piotroski F-Score: 9 criterios de salud financiera. ≥6 = empresa sólida. ≤3 = señales de debilidad. Mide rentabilidad, apalancamiento y eficiencia.">Piotroski ⓘ</div>
       <div class="m-card-value" style="color:${(d.piotroski||0)>=6?'var(--green)':'var(--text2)'}">${d.piotroski ?? '—'}/9</div>
       <div class="m-card-sub">F-Score</div>
     </div>
     <div class="m-card">
-      <div class="m-card-label">RSI 14d</div>
+      <div class="m-card-label" data-tip="RSI (Relative Strength Index) de 14 días. &lt;35 = sobrevendido (posible rebote). &gt;70 = sobrecomprado (posible corrección). 35–70 = zona neutral.">RSI 14d ⓘ</div>
       <div class="m-card-value" style="color:${(d.rsi||50)<35?'var(--green)':(d.rsi||50)>70?'var(--red)':'var(--text)'}">${d.rsi ? d.rsi.toFixed(1) : '—'}</div>
       <div class="m-card-sub">${(d.rsi||50)<35?'Oversold':(d.rsi||50)>70?'Overbought':'Neutral'}</div>
     </div>
@@ -1116,12 +1478,12 @@ function openModal(ticker) {
 
   // Dimension bars
   const dims = [
-    { name:'D1 Valuación', key:'d1_score', max:25, color:'var(--cyan)' },
-    { name:'D2 Calidad', key:'d2_score', max:20, color:'var(--green)' },
-    { name:'D3 Seguridad', key:'d3_score', max:15, color:'var(--purple)' },
-    { name:'D4 Momentum', key:'d4_score', max:20, color:'var(--yellow)' },
-    { name:'D5 Catalizadores', key:'d5_score', max:10, color:'var(--orange)' },
-    { name:'D6 Volatilidad', key:'d6_score', max:10, color:'var(--red)' },
+    { name:'D1 Valuación',    key:'d1_score', max:25, color:'var(--cyan)',   tip:'¿Está barata la acción? Compara precio vs fundamentos: P/E, P/B, FCF Yield, EV/EBITDA. Más pts = más barata.' },
+    { name:'D2 Calidad',      key:'d2_score', max:20, color:'var(--green)',  tip:'¿Es buena empresa? Mide ROE, márgenes brutos, FCF, Piotroski y crecimiento de ingresos. Más pts = más sólida.' },
+    { name:'D3 Seguridad',    key:'d3_score', max:15, color:'var(--purple)', tip:'¿Qué tan arriesgada es? Penaliza deuda alta, volatilidad excesiva y señales de alerta financiera.' },
+    { name:'D4 Momentum',     key:'d4_score', max:20, color:'var(--yellow)', tip:'¿El precio está subiendo? Mide retornos a 12, 6 y 3 meses + RSI + fuerza de tendencia. Más pts = tendencia más fuerte.' },
+    { name:'D5 Catalizadores',key:'d5_score', max:10, color:'var(--orange)', tip:'¿Hay factores adicionales que impulsen la acción? Eventos, revisiones de analistas, expansión de múltiplos.' },
+    { name:'D6 Volatilidad',  key:'d6_score', max:10, color:'var(--red)',    tip:'Puntos extra por expansión de volumen o volatilidad que puede indicar acumulación institucional.' },
   ];
   document.getElementById('m-dim-grid').innerHTML = dims.map(dim => {
     const val = d[dim.key] || d[dim.key.replace('_score','')] || d[dim.key.toUpperCase()] || 0;
@@ -1129,7 +1491,7 @@ function openModal(ticker) {
     return `
       <div class="dim-row">
         <div class="dim-header">
-          <div class="dim-name">${dim.name}</div>
+          <div class="dim-name" data-tip="${dim.tip}">${dim.name} ⓘ</div>
           <div class="dim-score" style="color:${dim.color}">${val.toFixed ? val.toFixed(1) : val} / ${dim.max}</div>
         </div>
         <div class="dim-bar-bg">
@@ -1141,36 +1503,36 @@ function openModal(ticker) {
 
   // Fundamentales
   const leftFunds = [
-    ['P/E', fmtRatio(d.pe_ratio || d.PE)],
-    ['P/B', fmtRatio(d.pb_ratio || d.PB)],
-    ['P/FCF', fmtRatio(d.pfcf || d.P_FCF)],
-    ['EV/EBITDA', fmtRatio(d.ev_ebitda)],
-    ['Earnings Yield', d.earnings_yield ? (d.earnings_yield * 100).toFixed(1) + '%' : '—'],
-    ['PEG', fmtRatio(d.peg)],
+    ['P/E',          'Precio ÷ Ganancias. &lt;15 = barato, &gt;30 = caro. Negativo = pérdidas.',        fmtRatio(d.pe_ratio || d.PE)],
+    ['P/B',          'Precio ÷ Valor en libros. &lt;1 = posible ganga, &gt;5 = premium alto.',           fmtRatio(d.pb_ratio || d.PB)],
+    ['P/FCF',        'Precio ÷ Flujo de caja libre. Mide cuánto pagas por cada $ de caja real generada.',fmtRatio(d.pfcf || d.P_FCF)],
+    ['EV/EBITDA',    'Valor empresa ÷ EBITDA. &lt;10 = atractivo. Ignora estructura de deuda.',          fmtRatio(d.ev_ebitda)],
+    ['Earnings Yield','Inverso del P/E en %. &gt;6% es comparable con bonos del tesoro.',                d.earnings_yield ? (d.earnings_yield * 100).toFixed(1) + '%' : '—'],
+    ['PEG',          'P/E ÷ crecimiento. &lt;1 = barato relativo a su crecimiento. &gt;2 = caro.',       fmtRatio(d.peg)],
   ];
   const rightFunds = [
-    ['ROE', d.roe ? (d.roe * 100).toFixed(1) + '%' : '—'],
-    ['ROC', d.roc ? (d.roc * 100).toFixed(1) + '%' : '—'],
-    ['FCF/NI', fmtRatio(d.fcf_ni)],
-    ['Deuda/Equity', fmtRatio(d.debt_equity)],
-    ['Altman Z', d.altman_z ? d.altman_z.toFixed(2) : '—'],
-    ['Mom 12-1M', d.mom_12_1 ? (d.mom_12_1 * 100).toFixed(1) + '%' : '—'],
+    ['ROE',          'Return on Equity: ganancia ÷ capital propio. &gt;15% = empresa muy eficiente.',    d.roe ? (d.roe * 100).toFixed(1) + '%' : '—'],
+    ['ROC',          'Return on Capital: mide qué tan bien la empresa usa todo su capital invertido.',    d.roc ? (d.roc * 100).toFixed(1) + '%' : '—'],
+    ['FCF/NI',       'Flujo de caja libre ÷ ganancia neta. &gt;1 = ganancias de alta calidad (no papel).', fmtRatio(d.fcf_ni)],
+    ['Deuda/Equity', 'Deuda total ÷ capital. &lt;1 = conservador. &gt;3 = altamente apalancado.',        fmtRatio(d.debt_equity || d.debt_to_equity)],
+    ['Altman Z',     'Score de riesgo de quiebra. &gt;3 = zona segura. &lt;1.8 = zona de peligro.',      d.altman_z ? d.altman_z.toFixed(2) : '—'],
+    ['Mom 12-1M',    'Retorno de los últimos 12 meses excluyendo el último mes (momentum clásico).',     d.mom_12_1 ? (d.mom_12_1 * 100).toFixed(1) + '%' : '—'],
   ];
 
   document.getElementById('m-fund-grid').innerHTML = `
     <div class="fund-section">
       <div class="fund-section-title">Valuación</div>
-      ${leftFunds.map(([k,v]) => `
+      ${leftFunds.map(([k,tip,v]) => `
         <div class="fund-row">
-          <div class="fund-key">${k}</div>
+          <div class="fund-key" data-tip="${tip}">${k} ⓘ</div>
           <div class="fund-val">${v}</div>
         </div>`).join('')}
     </div>
     <div class="fund-section">
       <div class="fund-section-title">Calidad & Riesgo</div>
-      ${rightFunds.map(([k,v]) => `
+      ${rightFunds.map(([k,tip,v]) => `
         <div class="fund-row">
-          <div class="fund-key">${k}</div>
+          <div class="fund-key" data-tip="${tip}">${k} ⓘ</div>
           <div class="fund-val">${v}</div>
         </div>`).join('')}
     </div>
@@ -1210,6 +1572,14 @@ function closeModalBtn() {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeModalBtn();
 });
+
+// Rotar flecha del details de guía de puntajes
+document.addEventListener('toggle', e => {
+  if (e.target && e.target.id === 'score-guide-details') {
+    const arrow = document.getElementById('sg-arrow');
+    if (arrow) arrow.style.transform = e.target.open ? 'rotate(90deg)' : '';
+  }
+}, true);
 
 // ─────────────────────────────────────────────
 // UTILS

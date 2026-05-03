@@ -113,6 +113,51 @@ def _fetch_sp600_wikipedia() -> list:
         return []
 
 
+def _fetch_ishares_etf(url: str, etf_name: str) -> list:
+    """Descarga holdings de cualquier ETF de iShares y retorna lista de stocks."""
+    try:
+        df = pd.read_csv(url, skiprows=9)
+        df.columns = [c.strip() for c in df.columns]
+        results = []
+        for _, row in df.iterrows():
+            ticker = str(row.get("Ticker", "")).strip()
+            if not ticker or ticker == "-" or not ticker.replace("-", "").isalpha():
+                continue
+            name   = str(row.get("Name", "")).strip()
+            sector = str(row.get("Sector", "")).strip()
+            results.append(_make_stock(ticker.replace(".", "-"), name, sector))
+        return results
+    except Exception:
+        return []
+
+
+def _fetch_russell2000_ishares() -> list:
+    """Russell 2000 completo desde el ETF IWM de iShares (~1900 tickers)."""
+    return _fetch_ishares_etf(
+        "https://www.ishares.com/us/products/239710/ishares-russell-2000-etf"
+        "/1467271812596.ajax?fileType=csv&fileName=IWM_holdings&dataType=fund",
+        "IWM"
+    )
+
+
+def _fetch_sp400_ishares() -> list:
+    """S&P MidCap 400 desde el ETF IJH de iShares (~400 tickers)."""
+    return _fetch_ishares_etf(
+        "https://www.ishares.com/us/products/239763/ishares-sp-midcap-400-etf"
+        "/1467271812596.ajax?fileType=csv&fileName=IJH_holdings&dataType=fund",
+        "IJH"
+    )
+
+
+def _fetch_sp600_ishares() -> list:
+    """S&P SmallCap 600 desde el ETF IJR de iShares (~600 tickers)."""
+    return _fetch_ishares_etf(
+        "https://www.ishares.com/us/products/239774/ishares-core-sp-small-cap-etf"
+        "/1467271812596.ajax?fileType=csv&fileName=IJR_holdings&dataType=fund",
+        "IJR"
+    )
+
+
 # ─────────────────────────────────────────────────────────
 # UNIVERSOS ESTÁTICOS (fallbacks)
 # ─────────────────────────────────────────────────────────
@@ -685,26 +730,28 @@ def get_universe(universe: str = None) -> list:
         print(f"  ✓ {len(stocks)} tickers (S&P 100) — modo rápido")
 
     elif u == "midcap400":
-        stocks = _fetch_sp400_wikipedia()
+        stocks = _fetch_sp400_ishares() or _fetch_sp400_wikipedia()
         if not stocks:
             stocks = [_make_stock(*t) for t in MIDCAP400_SAMPLE]
         print(f"  ✓ {len(stocks)} tickers (S&P MidCap 400) — sweet spot momentum+quality")
 
     elif u == "smallcap600":
-        stocks = _fetch_sp600_wikipedia()
+        stocks = _fetch_sp600_ishares() or _fetch_sp600_wikipedia()
         if not stocks:
-            # Usar subset de Russell 2000 con mejor calidad
             stocks = [_make_stock(*t) for t in RUSSELL2000_SAMPLE[:300]]
         print(f"  ✓ {len(stocks)} tickers (S&P SmallCap 600) — más calidad que Russell 2000")
 
     elif u == "russell2000":
-        stocks = [_make_stock(*t) for t in RUSSELL2000_SAMPLE]
+        stocks = _fetch_russell2000_ishares()
+        if not stocks:
+            print("  → Fallback a muestra estática Russell 2000")
+            stocks = [_make_stock(*t) for t in RUSSELL2000_SAMPLE]
         print(f"  ✓ {len(stocks)} tickers (Russell 2000) — MEJOR universo para momentum")
         print("  ★ IC esperado más alto: menos cobertura institucional = más ineficiencia de precio")
 
     elif u == "russell1000":
         sp500 = _fetch_sp500_github() or _fetch_sp500_wikipedia() or [_make_stock(*t) for t in SP100_STATIC]
-        mid   = _fetch_sp400_wikipedia() or [_make_stock(*t) for t in MIDCAP400_SAMPLE]
+        mid   = _fetch_sp400_ishares() or _fetch_sp400_wikipedia() or [_make_stock(*t) for t in MIDCAP400_SAMPLE]
         stocks = list({s["ticker"]: s for s in sp500 + mid}.values())
         print(f"  ✓ {len(stocks)} tickers (Russell 1000) — quality factor fuerte")
 
@@ -732,8 +779,28 @@ def get_universe(universe: str = None) -> list:
 
     elif u == "custom":
         custom = CONFIG.get("custom_tickers", [])
-        stocks = [_make_stock(t) for t in custom]
-        print(f"  ✓ {len(stocks)} tickers (Custom)")
+        print(f"  [DEBUG] custom_tickers en CONFIG: {custom}")
+        if not custom:
+            print("  ✗ custom_tickers vacío — agrega tickers en el launcher o en config.py")
+        # Intenta enriquecer con nombre y sector via yfinance (best-effort)
+        enriched = []
+        try:
+            import yfinance as yf
+            for ticker in custom:
+                ticker = ticker.strip().upper()
+                if not ticker:
+                    continue
+                try:
+                    info = yf.Ticker(ticker).info
+                    name   = info.get("shortName") or info.get("longName") or ticker
+                    sector = info.get("sector") or ""
+                    enriched.append(_make_stock(ticker, name, sector))
+                except Exception:
+                    enriched.append(_make_stock(ticker))
+        except ImportError:
+            enriched = [_make_stock(t.strip().upper()) for t in custom if t.strip()]
+        stocks = enriched
+        print(f"  ✓ {len(stocks)} tickers (Manual / Custom)")
 
     else:
         print(f"  ✗ Universo '{u}' no reconocido — usando sp100")

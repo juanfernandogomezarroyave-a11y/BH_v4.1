@@ -38,6 +38,7 @@ def parse_args():
     p.add_argument("--top","-t", type=int)
     p.add_argument("--no-kill-filters", action="store_true")
     p.add_argument("--validate-only",   action="store_true")
+    p.add_argument("--tickers", nargs="+", help="Tickers manuales (ej: AAPL MSFT NVDA)")
     return p.parse_args()
 
 
@@ -85,6 +86,17 @@ def run(args=None):
     if args and args.universe: CONFIG["universe"] = args.universe
     if args and args.holding:  CONFIG["holding_period_days"] = args.holding
 
+    # Tickers manuales: pueden venir como --tickers (CLI) o custom_tickers (server)
+    manual_tickers = None
+    if args:
+        manual_tickers = getattr(args, "tickers", None)
+        if not manual_tickers:
+            manual_tickers = getattr(args, "custom_tickers", None)
+    if manual_tickers:
+        CONFIG["universe"] = "custom"
+        CONFIG["custom_tickers"] = [t.strip().upper() for t in manual_tickers if t.strip()]
+        print(f"  [Manual] Tickers recibidos: {CONFIG['custom_tickers']}")
+
     universe = CONFIG["universe"]
     holding  = CONFIG["holding_period_days"]
     top_n    = (args.top if args and args.top else None) or CONFIG["top_n_candidates"]
@@ -100,9 +112,14 @@ def run(args=None):
     stocks      = get_universe(universe)
     ticker_meta = get_ticker_map(stocks)
 
-    # 2. Kill filters
-    if args and args.no_kill_filters:
-        print("\n[Kill Filters] SALTADOS")
+    is_custom = (universe == "custom")
+
+    # 2. Kill filters — en modo custom se saltan para no eliminar tickers elegidos manualmente
+    if (args and args.no_kill_filters) or is_custom:
+        if is_custom:
+            print("\n[Kill Filters] SALTADOS (modo manual — tickers elegidos por el usuario)")
+        else:
+            print("\n[Kill Filters] SALTADOS")
         passed_tickers = tickers_only(stocks)
         kill_result    = {"passed": passed_tickers, "killed": [], "kill_reasons": {}, "summary": pd.DataFrame()}
     else:
@@ -110,8 +127,9 @@ def run(args=None):
         kill_result    = apply_kill_filters(stocks)
         passed_tickers = kill_result["passed"]
 
-    if len(passed_tickers) < 15:
-        print(f"  ✗ Solo {len(passed_tickers)} tickers — mínimo 15 requerido")
+    min_tickers = 2 if is_custom else 15
+    if len(passed_tickers) < min_tickers:
+        print(f"  ✗ Solo {len(passed_tickers)} tickers — mínimo {min_tickers} requerido")
         return
 
     # 3. Precios IS
@@ -126,28 +144,32 @@ def run(args=None):
     # 5. Factores IS
     mom_factors = build_momentum_factors(price_is)
 
-    # 6. Validación IS
-    is_results = validate_all_factors(mom_factors, price_is["close"])
-    print_validation_report(is_results, universe, holding)
-
-    # 7. OOS comparison
+    # 6. Validación IS — se salta en modo custom (pocos tickers no tienen poder estadístico)
+    is_results     = []
     oos_comparisons = []
-    if not price_oos["close"].empty:
-        valid_factors = [r for r in is_results if r.get("is_valid")]
-        if valid_factors:
-            mom_oos = build_momentum_factors(download_prices(avail, CONFIG["oos_start"], CONFIG["oos_end"]))
-            for r in valid_factors:
-                fn = r["factor"]
-                if fn in mom_oos:
-                    oos_r = validate_factor(mom_oos[fn], price_oos["close"], fn)
-                    oos_comparisons.append(compare_is_oos(r, oos_r))
+    if not is_custom:
+        is_results = validate_all_factors(mom_factors, price_is["close"])
+        print_validation_report(is_results, universe, holding)
+
+        # 7. OOS comparison
+        if not price_oos["close"].empty:
+            valid_factors = [r for r in is_results if r.get("is_valid")]
+            if valid_factors:
+                mom_oos = build_momentum_factors(download_prices(avail, CONFIG["oos_start"], CONFIG["oos_end"]))
+                for r in valid_factors:
+                    fn = r["factor"]
+                    if fn in mom_oos:
+                        oos_r = validate_factor(mom_oos[fn], price_oos["close"], fn)
+                        oos_comparisons.append(compare_is_oos(r, oos_r))
+    else:
+        print(f"\n[Validación] SALTADA (modo manual — {len(passed_tickers)} tickers)")
 
     # 8. Ranking actual (fundamentales)
     scores_df = None
     if not (args and args.validate_only):
         quality_df = build_quality_factors(passed_tickers, ticker_meta)
         scores_df  = build_composite_factor(mom_factors, quality_df, passed_tickers)
-        print_top(scores_df, top_n)
+        print_top(scores_df, min(top_n, len(passed_tickers)))
 
     # 9. Guardar CSV
     os.makedirs("outputs", exist_ok=True)
@@ -164,6 +186,7 @@ def run(args=None):
         kill_result["summary"].to_csv(f"{prefix}_kill_filters.csv", index=False)
 
     # 10. Reporte HTML
+    html_path = None
     try:
         html = generate_html(
             validation_results = is_results,
@@ -184,8 +207,9 @@ def run(args=None):
     elapsed = (datetime.now() - t0).seconds
     print(f"\n{'─'*68}")
     print(f"  ✅ Completado en {elapsed//60}m {elapsed%60}s")
-    print(f"  📊 Reporte HTML: {html_path}")
-    print(f"  Ábrelo en tu browser para el visualizador interactivo")
+    if html_path:
+        print(f"  📊 Reporte HTML: {html_path}")
+        print(f"  Ábrelo en tu browser para el visualizador interactivo")
     print(f"{'─'*68}\n")
 
     return {"is_results": is_results, "oos": oos_comparisons, "scores": scores_df, "kill": kill_result}

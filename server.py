@@ -94,14 +94,15 @@ def scan_sse():
     Scan con Server-Sent Events (SSE) — el launcher recibe progreso en tiempo real.
     Params: universe, top_n, holding, profile
     """
-    universe = request.args.get("universe", "sp400")
-    top_n    = int(request.args.get("top_n", 25))
-    holding  = request.args.get("holding", "63d")
-    profile  = request.args.get("profile", "balanced")
+    universe       = request.args.get("universe", "sp400")
+    top_n          = int(request.args.get("top_n", 25))
+    holding        = request.args.get("holding", "63d")
+    profile        = request.args.get("profile", "balanced")
+    custom_tickers = request.args.get("custom_tickers", "")
 
     def generate():
         def send(type_, **kwargs):
-            data = json.dumps({"type": type_, **kwargs}, default=str)
+            data = json.dumps(_clean_nans({"type": type_, **kwargs}), default=str)
             return f"data: {data}\n\n"
 
         yield send("progress", pct=2, label="Iniciando scan...", log=f"Universo: {universe} · Top {top_n}")
@@ -141,6 +142,7 @@ def scan_sse():
                         top=top_n,
                         validate_only=False,
                         no_kill_filters=False,
+                        custom_tickers=[t.strip() for t in custom_tickers.split(",") if t.strip()] if custom_tickers else [],
                     )
                     result = scanner_module.run(args)
                     if result and result.get("scores") is not None:
@@ -216,12 +218,14 @@ def scan_start():
         try:
             if SCANNER_AVAILABLE:
                 import argparse
+                ct = params.get("custom_tickers", "")
                 args = argparse.Namespace(
                     universe=params.get("universe", "sp400"),
                     holding=int(str(params.get("holding", "63d")).replace("d", "")),
                     top=params.get("top_n", 25),
                     validate_only=False,
                     no_kill_filters=False,
+                    custom_tickers=[t.strip() for t in ct.split(",") if t.strip()] if ct else [],
                 )
                 result = scanner_module.run(args)
                 if result and result.get("scores") is not None:
@@ -286,6 +290,18 @@ def list_outputs():
 # HELPERS
 # ══════════════════════════════════════════════════════════════════════
 
+def _clean_nans(obj):
+    """Recursively replace NaN/Inf floats with None so json.dumps never emits invalid JSON."""
+    import math
+    if isinstance(obj, float):
+        return None if (math.isnan(obj) or math.isinf(obj)) else obj
+    if isinstance(obj, dict):
+        return {k: _clean_nans(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_clean_nans(v) for v in obj]
+    return obj
+
+
 def _load_latest_json(universe: str = "") -> list:
     """Carga el JSON más reciente de la carpeta outputs/."""
     out_dir = Path("outputs")
@@ -320,6 +336,23 @@ def _normalize_results(results) -> list:
     if not isinstance(results, list):
         return []
 
+    # Detectar si los scores están en rango pequeño (zscore/minmax) y rescalar a 0-100
+    raw_scores = []
+    for r in results:
+        s = r.get("FINAL_SCORE") or r.get("score") or r.get("total_score") or 0
+        try: raw_scores.append(float(s))
+        except: raw_scores.append(0.0)
+    needs_rescale = raw_scores and (max(raw_scores) - min(raw_scores)) < 10
+
+    if needs_rescale and len(raw_scores) > 1:
+        lo, hi = min(raw_scores), max(raw_scores)
+        rng = hi - lo if hi != lo else 1
+        rescaled = [40 + ((s - lo) / rng) * 55 for s in raw_scores]  # rango 40-95
+    elif needs_rescale:
+        rescaled = [65.0]  # un solo ticker → score neutro
+    else:
+        rescaled = raw_scores
+
     normalized = []
     for i, r in enumerate(results):
         n = dict(r)
@@ -328,9 +361,8 @@ def _normalize_results(results) -> list:
         ticker = n.get("ticker") or n.get("Ticker") or n.get("index") or f"TICK{i}"
         n["ticker"] = str(ticker)
 
-        # Score principal
-        score = n.get("FINAL_SCORE") or n.get("score") or n.get("total_score") or 0
-        n["score"] = round(float(score), 2)
+        # Score principal (ya rescalado si era necesario)
+        n["score"] = round(rescaled[i], 2)
 
         # Señal basada en score
         if "signal" not in n:
@@ -343,11 +375,17 @@ def _normalize_results(results) -> list:
         n["company"] = n.get("name") or n.get("company") or n.get("Company") or ""
         n["sector"]  = n.get("sector") or n.get("Sector") or ""
 
-        # Dimensiones: mapear scores compuestos a d1-d6
-        n["d1_score"] = float(n.get("d1_score") or n.get("QUALITY_SCORE") or 0)
-        n["d2_score"] = float(n.get("d2_score") or n.get("roe") or 0)
-        n["d3_score"] = float(n.get("d3_score") or n.get("RISK_SCORE") or 0)
-        n["d4_score"] = float(n.get("d4_score") or n.get("MOMENTUM_SCORE") or 0)
+        # Dimensiones: mapear scores compuestos a d1-d6 (escalar de zscore a rango visual)
+        def _dim(val, max_pts):
+            try: v = float(val or 0)
+            except: v = 0.0
+            # Si está en rango zscore (-2..2), mapear a 0..max_pts
+            if -3 < v < 3: return round((v + 2) / 4 * max_pts, 1)
+            return round(min(v, max_pts), 1)
+        n["d1_score"] = _dim(n.get("d1_score") or n.get("QUALITY_SCORE"),  25)
+        n["d2_score"] = _dim(n.get("d2_score") or n.get("QUALITY_SCORE"),  20)
+        n["d3_score"] = _dim(n.get("d3_score") or n.get("RISK_SCORE"),     15)
+        n["d4_score"] = _dim(n.get("d4_score") or n.get("MOMENTUM_SCORE"), 20)
         n["d5_score"] = float(n.get("d5_score") or 0)
         n["d6_score"] = float(n.get("d6_score") or 0)
 
@@ -359,7 +397,19 @@ def _normalize_results(results) -> list:
 
         normalized.append(n)
 
-    return normalized
+    return [_sanitize_record(r) for r in normalized]
+
+
+def _sanitize_record(record: dict) -> dict:
+    """Replace NaN/Inf float values with None so JSON serialization never breaks."""
+    import math
+    out = {}
+    for k, v in record.items():
+        if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
+            out[k] = None
+        else:
+            out[k] = v
+    return out
 
 
 def _generate_demo_data(n: int = 25) -> list:
@@ -381,7 +431,7 @@ def _generate_demo_data(n: int = 25) -> list:
     }
     data = []
     random.seed(42)
-    for i, t in enumerate(tickers):
+    for t in tickers:
         score = random.uniform(45, 88)
         cp = random.uniform(50, 500)
         sig = "BUY" if score >= 68 else "WATCH" if score >= 52 else "SKIP"

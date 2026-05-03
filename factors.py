@@ -220,7 +220,13 @@ def build_composite_factor(momentum_factors: dict,
                              tickers: list) -> pd.DataFrame:
     def zscore(series):
         s = series.reindex(tickers).dropna()
-        if len(s) < 5 or s.std() == 0: return series.reindex(tickers) * 0
+        if len(s) == 0: return series.reindex(tickers) * 0
+        if s.std() == 0: return series.reindex(tickers) * 0
+        # Con pocos tickers (<5) usa min-max para preservar el ranking relativo
+        if len(s) < 5:
+            mn, mx = s.min(), s.max()
+            if mx == mn: return series.reindex(tickers) * 0
+            return ((s - mn) / (mx - mn) - 0.5).reindex(tickers)
         lo, hi = s.quantile(0.025), s.quantile(0.975)
         s2 = s.clip(lo, hi)
         return (s2 - s2.mean()) / s2.std()
