@@ -33,14 +33,15 @@ except ImportError:
     print("    pip install flask flask-cors\n")
     sys.exit(1)
 
-# ── Intenta importar el scanner ──────────────────────────────────────
+# ── Intenta importar el scanner (bh4/main.py) ───────────────────────
 SCANNER_AVAILABLE = False
 try:
-    # Ajusta el import según cómo se llame tu módulo principal
-    # Si tienes main.py con una función run_scan(), cámbialo aquí
+    _bh4_dir = str(Path(__file__).resolve().parent.parent / "bh4")
+    if _bh4_dir not in sys.path:
+        sys.path.insert(0, _bh4_dir)
     import main as scanner_module
     SCANNER_AVAILABLE = True
-    print("✅  Scanner importado correctamente")
+    print("✅  Scanner importado correctamente (bh4)")
 except ImportError as e:
     print(f"⚠️   No se pudo importar el scanner: {e}")
     print("     El servidor correrá en modo DEMO (carga JSONs existentes)")
@@ -64,6 +65,13 @@ _scan_lock = threading.Lock()
 # ══════════════════════════════════════════════════════════════════════
 # ENDPOINTS
 # ══════════════════════════════════════════════════════════════════════
+
+@app.route("/")
+def index():
+    """Sirve el launcher.html directamente."""
+    from flask import send_from_directory
+    return send_from_directory(Path(__file__).parent, "launcher.html")
+
 
 @app.route("/ping")
 def ping():
@@ -121,26 +129,19 @@ def scan_sse():
 
             def run():
                 try:
-                    # ── Adapta esta llamada a tu API de scanner ────────
-                    # Opción A: si main.py tiene run_scan(universe, top_n, holding, profile)
-                    if hasattr(scanner_module, "run_scan"):
-                        results_holder[0] = scanner_module.run_scan(
-                            universe=universe,
-                            top_n=top_n,
-                            holding=holding,
-                            profile=profile,
-                        )
-                    # Opción B: si tienes main() que lee sys.argv
-                    elif hasattr(scanner_module, "main"):
-                        # Parchea sys.argv temporalmente
-                        old_argv = sys.argv
-                        sys.argv = ["main.py", "--universe", universe,
-                                    "--top", str(top_n), "--holding", holding]
-                        try:
-                            results_holder[0] = scanner_module.main()
-                        finally:
-                            sys.argv = old_argv
-                    # Opción C: busca resultados en outputs/
+                    import argparse
+                    args = argparse.Namespace(
+                        universe=universe,
+                        holding=int(holding.replace("d", "")),
+                        top=top_n,
+                        validate_only=False,
+                        no_kill_filters=False,
+                    )
+                    result = scanner_module.run(args)
+                    if result and result.get("scores") is not None:
+                        scores_df = result["scores"]
+                        top_df = scores_df.nlargest(top_n, "FINAL_SCORE").reset_index()
+                        results_holder[0] = top_df.to_dict(orient="records")
                     else:
                         results_holder[0] = _load_latest_json(universe)
                 except Exception as e:
@@ -208,8 +209,21 @@ def scan_start():
     def _run():
         global _scan_state
         try:
-            if SCANNER_AVAILABLE and hasattr(scanner_module, "run_scan"):
-                data = scanner_module.run_scan(**params)
+            if SCANNER_AVAILABLE:
+                import argparse
+                args = argparse.Namespace(
+                    universe=params.get("universe", "sp400"),
+                    holding=int(str(params.get("holding", "63d")).replace("d", "")),
+                    top=params.get("top_n", 25),
+                    validate_only=False,
+                    no_kill_filters=False,
+                )
+                result = scanner_module.run(args)
+                if result and result.get("scores") is not None:
+                    top_df = result["scores"].nlargest(args.top, "FINAL_SCORE").reset_index()
+                    data = top_df.to_dict(orient="records")
+                else:
+                    data = _load_latest_json(params.get("universe", ""))
             else:
                 time.sleep(4)
                 data = _generate_demo_data(params.get("top_n", 25))
@@ -287,41 +301,60 @@ def _load_latest_json(universe: str = "") -> list:
 
 
 def _normalize_results(results) -> list:
-    """
-    Normaliza resultados al formato que el HTML espera.
-    Adapta según los keys reales de tu scanner.
-    """
+    """Normaliza el output de bh4/factors.py al formato que el HTML espera."""
     if not results:
         return []
 
-    # Si ya es lista de dicts con los keys correctos, pasa directo
-    if isinstance(results, list) and results and isinstance(results[0], dict):
-        normalized = []
-        for i, r in enumerate(results):
-            n = dict(r)
-            # Aliases comunes
-            n.setdefault("ticker", n.get("Ticker", n.get("symbol", f"TICK{i}")))
-            n.setdefault("company", n.get("Company", n.get("name", n.get("Name", ""))))
-            n.setdefault("sector", n.get("Sector", n.get("gics_sector", "")))
-            n.setdefault("score", n.get("Score", n.get("total_score", n.get("final_score", 0))))
-            n.setdefault("signal", n.get("Signal", n.get("classification", "WATCH")))
-            n.setdefault("current_price", n.get("Price", n.get("price", n.get("last_price", 0))))
-            # Dimensiones
-            for d_key in ["d1_score","d2_score","d3_score","d4_score","d5_score","d6_score"]:
-                upper = d_key.upper().replace("_SCORE","")
-                n.setdefault(d_key, n.get(upper, n.get(d_key.replace("_score",""), 0)))
-            normalized.append(n)
-        return normalized
-
-    # Si viene como DataFrame (cuando se llama desde Python directamente)
     try:
         import pandas as pd
         if isinstance(results, pd.DataFrame):
-            return results.to_dict(orient="records")
+            results = results.reset_index().to_dict(orient="records")
     except ImportError:
         pass
 
-    return results
+    if not isinstance(results, list):
+        return []
+
+    normalized = []
+    for i, r in enumerate(results):
+        n = dict(r)
+
+        # Ticker: puede venir como índice o columna
+        ticker = n.get("ticker") or n.get("Ticker") or n.get("index") or f"TICK{i}"
+        n["ticker"] = str(ticker)
+
+        # Score principal
+        score = n.get("FINAL_SCORE") or n.get("score") or n.get("total_score") or 0
+        n["score"] = round(float(score), 2)
+
+        # Señal basada en score
+        if "signal" not in n:
+            n["signal"] = "BUY" if n["score"] >= 68 else "WATCH" if n["score"] >= 45 else "SKIP"
+
+        # Precio actual
+        n["current_price"] = float(n.get("price") or n.get("current_price") or 0)
+
+        # Empresa y sector
+        n["company"] = n.get("name") or n.get("company") or n.get("Company") or ""
+        n["sector"]  = n.get("sector") or n.get("Sector") or ""
+
+        # Dimensiones: mapear scores compuestos a d1-d6
+        n["d1_score"] = float(n.get("d1_score") or n.get("QUALITY_SCORE") or 0)
+        n["d2_score"] = float(n.get("d2_score") or n.get("roe") or 0)
+        n["d3_score"] = float(n.get("d3_score") or n.get("RISK_SCORE") or 0)
+        n["d4_score"] = float(n.get("d4_score") or n.get("MOMENTUM_SCORE") or 0)
+        n["d5_score"] = float(n.get("d5_score") or 0)
+        n["d6_score"] = float(n.get("d6_score") or 0)
+
+        # Fundamentales
+        n.setdefault("piotroski", n.get("piotroski_f"))
+        n.setdefault("pe_ratio",  n.get("pe_ratio"))
+        n.setdefault("roe",       n.get("roe"))
+        n.setdefault("market_cap", n.get("market_cap"))
+
+        normalized.append(n)
+
+    return normalized
 
 
 def _generate_demo_data(n: int = 25) -> list:
