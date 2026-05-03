@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pip install *)",
+      "Bash(Get-ChildItem -Path \"c:\\\\Users\\\\juanfgomez\\\\OneDrive - GCO\\\\Python\\\\bargain_tracker\\\\bhv4.1\" -Recurse -File)",
+      "Bash(Select-Object -ExpandProperty FullName)",
+      "Bash(gh auth *)",
+      "Bash(git init *)",
+      "Bash(git add *)",
+      "Bash(git commit *)"
+    ]
+  }
+}
