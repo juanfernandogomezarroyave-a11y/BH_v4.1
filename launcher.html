@@ -687,6 +687,7 @@ tr:hover td{background:rgba(255,255,255,.02)}
         <option value="BUY">Solo BUY</option>
         <option value="WATCH">Solo WATCH</option>
       </select>
+      <button onclick="exportExcel()" style="background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.35);border-radius:6px;padding:6px 14px;font-size:12px;color:var(--green);cursor:pointer;font-family:var(--sans);white-space:nowrap;transition:all .2s" onmouseover="this.style.background='rgba(16,185,129,.25)'" onmouseout="this.style.background='rgba(16,185,129,.12)'">⬇ Exportar Excel</button>
     </div>
 
     <!-- TABLE -->
@@ -733,6 +734,9 @@ tr:hover td{background:rgba(255,255,255,.02)}
       <button class="modal-close" onclick="closeModalBtn()">✕ Cerrar</button>
     </div>
     <div class="modal-body">
+      <!-- DESCRIPCIÓN EMPRESA -->
+      <div id="m-description" style="display:none;font-size:13px;color:var(--text2);line-height:1.7;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-bottom:16px"></div>
+
       <div class="kill-badge" id="m-kill-badge">⛔ Kill Flag activo</div>
 
       <!-- TOP CARDS -->
@@ -1398,6 +1402,8 @@ function openModal(ticker) {
 
   document.getElementById('m-ticker').textContent = ticker;
   document.getElementById('m-company').textContent = d.company || d.name || d.sector || '';
+  const descEl = document.getElementById('m-description');
+  if (descEl) { descEl.textContent = ''; descEl.style.display = 'none'; }
 
   // Kill flag
   const killBadge = document.getElementById('m-kill-badge');
@@ -1552,10 +1558,12 @@ async function fetchCompanyDetails(ticker) {
     const r = await fetch(`http://localhost:8765/company/${ticker}`);
     if (!r.ok) return;
     const extra = await r.json();
-    // Actualizar descripción si viene
     if (extra.description) {
-      const existing = document.getElementById('m-company');
-      if (existing) existing.textContent = extra.description.substring(0, 120) + '...';
+      const descEl = document.getElementById('m-description');
+      if (descEl) {
+        descEl.textContent = extra.description;
+        descEl.style.display = 'block';
+      }
     }
   } catch {}
 }
@@ -1594,6 +1602,25 @@ function fmtMcap(v) {
 function fmtRatio(v) {
   if (v === null || v === undefined || isNaN(v)) return '—';
   return typeof v === 'number' ? v.toFixed(2) : v;
+}
+
+async function exportExcel() {
+  if (!allData || allData.length === 0) { alert('No hay resultados para exportar.'); return; }
+  try {
+    const r = await fetch('http://localhost:8765/export/excel', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ data: allData })
+    });
+    if (!r.ok) { alert('Error al generar el Excel: ' + await r.text()); return; }
+    const blob = await r.blob();
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    a.download = 'bargain_hunter_' + new Date().toISOString().slice(0,10) + '.xlsx';
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch(e) { alert('No se pudo conectar al servidor para exportar: ' + e.message); }
 }
 </script>
 </body>

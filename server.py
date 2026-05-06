@@ -276,6 +276,115 @@ def company_info(ticker):
         return jsonify({"ticker": ticker, "error": str(e)}), 200
 
 
+@app.route("/export/excel", methods=["POST"])
+def export_excel():
+    """Genera un Excel con fecha de entrada, precio actual, precio de salida y fecha de salida."""
+    try:
+        import openpyxl
+        from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
+        from openpyxl.utils import get_column_letter
+    except ImportError:
+        return jsonify({"error": "Instala openpyxl: pip install openpyxl"}), 500
+
+    payload = request.get_json() or {}
+    data = payload.get("data", [])
+    if not data:
+        return jsonify({"error": "Sin datos"}), 400
+
+    today = datetime.now().strftime("%Y-%m-%d")
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Bargain Hunter"
+
+    # Estilos
+    hdr_fill  = PatternFill("solid", fgColor="0F1318")
+    hdr_font  = Font(bold=True, color="22D3EE", name="Calibri", size=11)
+    buy_fill  = PatternFill("solid", fgColor="0D2B22")
+    watch_fill = PatternFill("solid", fgColor="2B2200")
+    thin = Border(
+        left=Side(style="thin", color="222B38"),
+        right=Side(style="thin", color="222B38"),
+        top=Side(style="thin", color="222B38"),
+        bottom=Side(style="thin", color="222B38"),
+    )
+    center = Alignment(horizontal="center", vertical="center")
+
+    headers = [
+        "Ticker", "Empresa", "Sector", "Señal",
+        "Fecha Entrada", "Precio Actual", "Precio Entrada", "Precio Salida",
+        "Stop-Loss", "Upside %", "Score", "Piotroski", "RSI",
+    ]
+    ws.append(headers)
+    for col_idx, _ in enumerate(headers, 1):
+        cell = ws.cell(row=1, column=col_idx)
+        cell.fill = hdr_fill
+        cell.font = hdr_font
+        cell.alignment = center
+        cell.border = thin
+
+    # Calcular entry/exit si no vienen
+    from reporter import calc_entry_price, calc_exit_price
+
+    for r in data:
+        ep = r.get("entry_price") or calc_entry_price(r)
+        xp = r.get("exit_price")  or calc_exit_price(r)
+        sl = round(float(ep) * 0.93, 2) if ep else None
+        cp = r.get("current_price") or r.get("price") or 0
+        upside = round((float(xp) - float(cp)) / float(cp) * 100, 1) if xp and cp else None
+        signal = (r.get("signal") or "WATCH").upper()
+
+        row = [
+            r.get("ticker", ""),
+            r.get("company") or r.get("name") or "",
+            r.get("sector", ""),
+            signal,
+            today,                                          # fecha de entrada
+            float(cp) if cp else None,
+            float(ep) if ep else None,
+            float(xp) if xp else None,
+            float(sl) if sl else None,
+            upside,
+            float(r.get("score") or r.get("total_score") or 0),
+            r.get("piotroski"),
+            float(r.get("rsi")) if r.get("rsi") is not None else None,
+        ]
+        ws.append(row)
+        row_idx = ws.max_row
+        fill = buy_fill if signal == "BUY" else watch_fill if signal == "WATCH" else None
+        for col_idx in range(1, len(headers) + 1):
+            cell = ws.cell(row=row_idx, column=col_idx)
+            cell.border = thin
+            cell.alignment = Alignment(vertical="center")
+            if fill:
+                cell.fill = fill
+            # Formato de precio
+            if col_idx in (6, 7, 8, 9):
+                cell.number_format = '"$"#,##0.00'
+            elif col_idx == 10:
+                cell.number_format = '0.0"%"'
+
+    # Ancho de columnas automático
+    col_widths = [10, 28, 18, 8, 14, 14, 14, 14, 12, 10, 8, 10, 8]
+    for i, w in enumerate(col_widths, 1):
+        ws.column_dimensions[get_column_letter(i)].width = w
+
+    # Freeze header
+    ws.freeze_panes = "A2"
+
+    # Guardar en memoria y devolver
+    import io
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+
+    return Response(
+        buf.getvalue(),
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=bargain_hunter.xlsx"},
+    )
+
+
 @app.route("/outputs")
 def list_outputs():
     """Lista JSONs guardados en la carpeta outputs/."""
